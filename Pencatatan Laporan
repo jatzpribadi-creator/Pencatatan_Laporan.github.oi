@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pembukuan Martabak</title>
+<meta name="claude:search" content="Aplikasi pembukuan untuk usaha martabak. Catat penjualan per menu dengan harga satuan, pembelian bahan, lalu lihat jurnal umum, buku besar, neraca, laba rugi, dan perubahan modal per bulan atau per tahun. Menu sudah berisi harga pasaran umum martabak manis dan martabak telur. Mirip buku kas atau aplikasi kasir dan akuntansi warung.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Konsep: buku kas warung martabak. Hijau pandan sebagai aksen, emas kerak martabak untuk harga, angka rata kanan seperti kolom buku besar. */
+:root{
+  --bg:#F2F4F1; --surface:#FFFFFF; --surface-2:#E8ECE6; --ink:#17201C; --ink-2:#4B5851; --line:#D3DAD1;
+  --accent:#0E6B58; --accent-ink:#FFFFFF; --accent-soft:#D6EBE3;
+  --gold:#8A5A0B; --gold-soft:#F6E8C9;
+  --pos:#12704F; --neg:#B3372D; --neg-soft:#F8DEDA;
+  --font-display:'Bricolage Grotesque','Inter',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101412; --surface:#181D1A; --surface-2:#222924; --ink:#E8EFEA; --ink-2:#A0AEA6; --line:#2F3832;
+    --accent:#46C2A4; --accent-ink:#07201A; --accent-soft:#17352D;
+    --gold:#E3AC4C; --gold-soft:#3A2E15;
+    --pos:#4CC59E; --neg:#F28F85; --neg-soft:#3D201D;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101412; --surface:#181D1A; --surface-2:#222924; --ink:#E8EFEA; --ink-2:#A0AEA6; --line:#2F3832;
+  --accent:#46C2A4; --accent-ink:#07201A; --accent-soft:#17352D;
+  --gold:#E3AC4C; --gold-soft:#3A2E15;
+  --pos:#4CC59E; --neg:#F28F85; --neg-soft:#3D201D;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-block:0 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-display);letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:27px;font-weight:700}
+h2{font-size:19px;font-weight:700}
+h3{font-size:15px;font-weight:700}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between;padding-top:20px}
+.brand .usaha{color:var(--ink-2);font-size:13px;margin-top:2px}
+.periode{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;width:100%;margin-top:4px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:0}
+.kpi span{display:block;font-size:12px;color:var(--ink-2)}
+.kpi strong{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi strong.neg{color:var(--neg)}
+.sync{font-size:12px;color:var(--ink-2);width:100%}
+
+/* tabs */
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;margin-top:14px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:none;padding:12px 14px;color:var(--ink-2);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap;cursor:pointer;min-height:46px}
+.tab[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
+main{display:flex;flex-direction:column;gap:16px;padding-top:16px}
+
+/* basic parts */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card>header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.muted{color:var(--ink-2);font-size:13px}
+.note{background:var(--gold-soft);border:1px solid var(--gold);border-radius:12px;padding:12px 14px;display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.note p{flex:1 1 240px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.lbl{font-size:12px;font-weight:600;color:var(--ink-2);letter-spacing:.03em}
+input,select,textarea{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+textarea{padding:10px 12px;min-height:90px;resize:vertical;font-size:14px}
+input[type=number]{font-variant-numeric:tabular-nums}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:var(--ink-2)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{border-color:var(--accent);filter:brightness(1.06)}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed}
+.btn-sm{min-height:34px;padding:0 12px;font-size:13px}
+.btn.armed{background:var(--neg);border-color:var(--neg);color:#fff}
+.btn-link{border:0;background:none;color:var(--neg);min-height:34px;padding:0 6px;font-weight:600;cursor:pointer;font-size:13px}
+.btn-link.armed{background:var(--neg);color:#fff;border-radius:8px;padding:0 10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.seg button{flex:1;min-height:42px;border:0;background:none;cursor:pointer;font-weight:600;color:var(--ink-2);padding:0 10px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.badge.jual{background:var(--accent-soft);color:var(--accent)}
+.badge.beli,.badge.biaya{background:var(--gold-soft);color:var(--gold)}
+.empty{color:var(--ink-2);font-size:14px;padding:8px 0}
+
+/* menu picker + cart */
+.catlabel{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin:4px 0 6px}
+.menugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mbtn{display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;min-height:58px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+.mbtn:hover{border-color:var(--accent)}
+.mbtn .mn{font-weight:600;font-size:14px}
+.mbtn .mp{color:var(--gold);font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+.cline{display:grid;grid-template-columns:1fr auto;gap:8px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.cline .cn{font-weight:600;min-width:0}
+.cline .sub{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.cline .ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stepper{display:flex;align-items:center;gap:4px}
+.stepper button{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:18px;font-weight:700;cursor:pointer}
+.stepper input{width:58px;text-align:center;padding:0 4px}
+.hargain{display:flex;align-items:center;gap:6px;flex:1 1 150px;min-width:130px}
+.satuan{font-size:13px;color:var(--ink-2)}
+.totalbar{display:flex;justify-content:space-between;align-items:center;border-top:2px solid var(--ink);padding-top:12px;font-size:17px}
+.totalbar strong{font-variant-numeric:tabular-nums;font-size:20px}
+.bline{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.bline .full{grid-column:1/-1}
+.bline .sub{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+.bline .sub strong{font-variant-numeric:tabular-nums}
+
+/* lists */
+.rowitem{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.rowitem:first-child{border-top:0}
+.rowitem .t{font-weight:600;min-width:0}
+.rowitem .d{color:var(--ink-2);font-size:13px;grid-column:1/2;min-width:0;overflow-wrap:anywhere}
+.rowitem .a{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rowitem .x{grid-column:2/3;justify-self:end}
+.mrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 0;border-top:1px solid var(--line)}
+.mrow .full{grid-column:1/-1}
+.mrow .info{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink-2)}
+.mrow:first-of-type{border-top:0}
+.rank{display:flex;flex-direction:column;gap:6px}
+.rank div{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.rank b{font-variant-numeric:tabular-nums}
+
+/* journal */
+.legend,.je-lines{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;gap:4px 8px;font-size:14px}
+.legend{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);padding:0 14px}
+.je{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.je-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.je-head .tgl{font-weight:700}
+.je-head .no{color:var(--ink-2);font-size:12px}
+.je-head .x{margin-left:auto}
+.je-ket{color:var(--ink-2);font-size:13px}
+.je-lines .ak{min-width:0;overflow-wrap:anywhere}
+.je-lines .ak.kre{padding-left:18px}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.jtot{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;gap:8px;font-weight:700;padding:8px 14px;border-top:2px solid var(--ink);font-size:14px}
+.mline{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.mline .full{grid-column:1/-1}
+.diff{font-weight:700;font-variant-numeric:tabular-nums}
+.diff.ok{color:var(--pos)}
+.diff.bad{color:var(--neg)}
+
+/* tables + statements */
+.scroll{overflow-x:auto;max-width:100%}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--ink-2);white-space:nowrap}
+.tbl th.n{text-align:right}
+.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr.h td{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);padding-top:16px;border-bottom:0}
+.tbl tr.in td:first-child{padding-left:24px}
+.tbl tr.sub td{font-weight:600;border-top:1px solid var(--ink-2)}
+.tbl tr.tot td{font-weight:700;border-top:1px solid var(--ink)}
+.tbl tr.grand td{font-weight:800;font-size:16px;border-top:2px solid var(--ink);border-bottom:3px double var(--ink)}
+.tbl tr.open td{color:var(--ink-2);font-style:italic}
+.stmt-head{text-align:center;display:flex;flex-direction:column;gap:2px;padding-bottom:6px}
+.stmt-head .u{font-weight:600}
+.stmt-head .p{color:var(--ink-2);font-size:13px}
+.twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px}
+.ledger-sec h3{margin-bottom:6px}
+.ledger-sec{display:flex;flex-direction:column;gap:6px}
+.check{font-weight:700;padding:8px 12px;border-radius:10px;font-size:14px}
+.check.ok{background:var(--accent-soft);color:var(--accent)}
+.check.bad{background:var(--neg-soft);color:var(--neg)}
+.warn{background:var(--neg-soft);color:var(--neg);border-radius:10px;padding:10px 12px;font-size:14px}
+
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;max-width:calc(100vw - 32px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media (max-width:420px){
+  .legend,.je-lines,.jtot{grid-template-columns:minmax(0,1fr) 78px 78px;gap:4px 6px}
+  h1{font-size:24px}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header id="hdr"></header>
+  <nav id="tabs" class="tabs" aria-label="Menu utama"></nav>
+  <main id="view"></main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ======================= DATA & AKUN ======================= */
+const KEY='pembukuan-martabak-v2';
+const TIPE_LABEL={aset:'Aset',liabilitas:'Kewajiban',ekuitas:'Ekuitas',pendapatan:'Pendapatan',hpp:'Harga Pokok',beban:'Beban'};
+const AKUN=[
+  {k:'1101',n:'Kas',t:'aset',d:'D'},
+  {k:'1102',n:'Bank / QRIS',t:'aset',d:'D'},
+  {k:'1103',n:'Piutang Usaha',t:'aset',d:'D'},
+  {k:'1201',n:'Persediaan Bahan Baku',t:'aset',d:'D'},
+  {k:'1301',n:'Peralatan Usaha',t:'aset',d:'D'},
+  {k:'1302',n:'Akumulasi Penyusutan Peralatan',t:'aset',d:'K'},
+  {k:'2101',n:'Utang Usaha',t:'liabilitas',d:'K'},
+  {k:'3101',n:'Modal Pemilik',t:'ekuitas',d:'K'},
+  {k:'3102',n:'Prive',t:'ekuitas',d:'D'},
+  {k:'4101',n:'Penjualan Martabak',t:'pendapatan',d:'K'},
+  {k:'5101',n:'Harga Pokok Penjualan',t:'hpp',d:'D'},
+  {k:'6101',n:'Beban Gaji',t:'beban',d:'D'},
+  {k:'6102',n:'Beban Gas, Listrik & Air',t:'beban',d:'D'},
+  {k:'6103',n:'Beban Sewa Lapak',t:'beban',d:'D'},
+  {k:'6104',n:'Beban Penyusutan',t:'beban',d:'D'},
+  {k:'6105',n:'Beban Promosi & Ojek Online',t:'beban',d:'D'},
+  {k:'6199',n:'Beban Lain-lain',t:'beban',d:'D'}
+];
+const AKUN_MAP=Object.fromEntries(AKUN.map(a=>[a.k,a]));
+const BAYAR_JUAL=[['tunai','Tunai','1101'],['bank','QRIS / Transfer','1102'],['kredit','Piutang','1103']];
+const BAYAR_BELI=[['tunai','Tunai','1101'],['bank','Transfer','1102'],['kredit','Utang','2101']];
+const JENIS_LABEL={jual:'Penjualan',beli:'Pembelian',biaya:'Biaya',umum:'Umum'};
+const TMPL=[
+  {id:'modal',n:'Setoran modal pemilik',deb:'1101',kre:'3101',ket:'Setoran modal pemilik'},
+  {id:'prive',n:'Prive (pemilik mengambil kas)',deb:'3102',kre:'1101',ket:'Prive pemilik'},
+  {id:'alat',n:'Beli peralatan tunai',deb:'1301',kre:'1101',ket:'Pembelian peralatan'},
+  {id:'utang',n:'Bayar utang usaha',deb:'2101',kre:'1101',ket:'Pembayaran utang usaha'},
+  {id:'piutang',n:'Terima pelunasan piutang',deb:'1101',kre:'1103',ket:'Pelunasan piutang'},
+  {id:'bank',n:'Setor kas ke bank',deb:'1102',kre:'1101',ket:'Setor kas ke bank'},
+  {id:'susut',n:'Penyusutan peralatan',deb:'6104',kre:'1302',ket:'Penyusutan peralatan'}
+];
+
+/* ======================= UTIL ======================= */
+const $=(s,r)=>(r||document).querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Math.round(n||0).toLocaleString('id-ID');
+const rp=n=>{const v=Math.round(n||0);return (v<0?'-':'')+'Rp '+Math.abs(v).toLocaleString('id-ID')};
+const fmt=v=>{const r=Math.round(v||0);return r<0?'('+rp(-r)+')':rp(r)};
+const dash=v=>Math.round(v||0)?num(v):'';
+const pad2=n=>String(n).padStart(2,'0');
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+/* Periode: 'YYYY-MM' untuk satu bulan, 'YYYY' untuk satu tahun penuh (Januari sampai Desember) */
+const isYear=p=>p.length===4;
+function pStart(p){return isYear(p)?p+'-01-01':p+'-01'}
+function endOfMonth(p){if(isYear(p))return p+'-12-31';const a=p.split('-').map(Number);return p+'-'+pad2(new Date(a[0],a[1],0).getDate())}
+function prevMonthEnd(p){if(isYear(p))return (Number(p)-1)+'-12-31';const a=p.split('-').map(Number);const d=new Date(a[0],a[1]-1,0);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+function monthLabel(p){if(isYear(p))return 'Tahun '+p;const a=p.split('-').map(Number);return new Date(a[0],a[1]-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'})}
+const unitIni=p=>isYear(p)?'tahun ini':'bulan ini';
+function dateLabel(t){const a=t.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})}
+function longDate(t){const a=t.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}
+function setPath(o,path,val){const p=path.split('.');for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=val}
+
+/* ======================= STATE ======================= */
+let S=null, D=null;
+let tab='jual', lap='lr', ledgerAkun='all', armKey=null;
+function newDrafts(){
+  const t=todayStr();
+  return {
+    jual:{tgl:t,pelanggan:'',bayar:'tunai',items:[]},
+    beli:{mode:'bahan',tgl:t,pemasok:'',bayar:'tunai',items:[{bahanId:'',qty:1,harga:''}],
+          biaya:{tgl:t,akun:'6102',ket:'',jumlah:'',bayar:'tunai'}},
+    man:{mode:'sederhana',tgl:t,ket:'',tmpl:'',deb:'1101',kre:'3101',jumlah:'',
+         lines:[{k:'',d:'',c:''},{k:'',d:'',c:''}]},
+    newMenu:{nama:'',kat:'Martabak Manis',harga:'',hpp:''},
+    newBahan:{nama:'',satuan:'kg',harga:''},
+    restore:''
+  };
+}
+
+/* ======================= JURNAL BUILDERS ======================= */
+function addEntry(e){
+  e.id=S.seq++;
+  e.lines=e.lines.filter(l=>(l.d||0)||(l.c||0));
+  e.lines.sort((a,b)=>((b.d>0)?1:0)-((a.d>0)?1:0));
+  S.jurnal.push(e);
+  return e;
+}
+function mkSale(o){
+  const total=sum(o.items,i=>i.qty*i.harga);
+  const hpp=sum(o.items,i=>i.qty*(i.hpp||0));
+  const kas=BAYAR_JUAL.find(b=>b[0]===o.bayar)[2];
+  const lines=[{k:kas,d:total,c:0},{k:'4101',d:0,c:total}];
+  if(hpp>0){lines.push({k:'5101',d:hpp,c:0},{k:'1201',d:0,c:hpp})}
+  return {tgl:o.tgl,jenis:'jual',ket:'Penjualan'+(o.pelanggan?' - '+o.pelanggan:''),
+    detail:{pelanggan:o.pelanggan||'',bayar:o.bayar,items:o.items.map(i=>({nama:i.nama,qty:i.qty,harga:i.harga,hpp:i.hpp||0}))},lines};
+}
+function mkBeli(o){
+  const total=sum(o.items,i=>i.qty*i.harga);
+  const sumber=BAYAR_BELI.find(b=>b[0]===o.bayar)[2];
+  return {tgl:o.tgl,jenis:'beli',ket:'Pembelian bahan'+(o.pemasok?' - '+o.pemasok:''),
+    detail:{pemasok:o.pemasok||'',bayar:o.bayar,items:o.items.map(i=>({nama:i.nama,satuan:i.satuan,qty:i.qty,harga:i.harga}))},
+    lines:[{k:'1201',d:total,c:0},{k:sumber,d:0,c:total}]};
+}
+function mkBiaya(o){
+  const sumber=BAYAR_BELI.find(b=>b[0]===o.bayar)[2];
+  return {tgl:o.tgl,jenis:'biaya',ket:o.ket||AKUN_MAP[o.akun].n,detail:{bayar:o.bayar},
+    lines:[{k:o.akun,d:o.jumlah,c:0},{k:sumber,d:0,c:o.jumlah}]};
+}
+function mkUmum(o){return {tgl:o.tgl,jenis:'umum',ket:o.ket,detail:{},lines:o.lines}}
+
+/* ======================= SEED ======================= */
+function baseMenu(){return [
+  {id:'m1',nama:'Original Besar',kat:'Martabak Manis',harga:30000,hpp:13000},
+  {id:'m2',nama:'Coklat Keju Besar',kat:'Martabak Manis',harga:60000,hpp:29000},
+  {id:'m3',nama:'Kacang Coklat Besar',kat:'Martabak Manis',harga:45000,hpp:21000},
+  {id:'m4',nama:'Ovomaltine Besar',kat:'Martabak Manis',harga:70000,hpp:34000},
+  {id:'m5',nama:'Coklat Keju Kecil',kat:'Martabak Manis',harga:40000,hpp:19000},
+  {id:'m11',nama:'Setengah Keju Setengah Kacang Coklat',kat:'Martabak Manis',harga:65000,hpp:31000},
+  {id:'m12',nama:'Green Tea Keju Besar',kat:'Martabak Manis',harga:65000,hpp:31000},
+  {id:'m13',nama:'Tipis Kering Coklat Keju',kat:'Martab
